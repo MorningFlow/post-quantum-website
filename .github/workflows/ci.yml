@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Unit tests (offline)
+        run: python -m unittest discover -s tests -v
+
+  skill-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate SKILL.md front matter
+        run: |
+          python - <<'PY'
+          import re, sys
+          t = open("SKILL.md", encoding="utf-8").read()
+          m = re.match(r"---\n(.*?)\n---\n", t, re.S)
+          assert m, "SKILL.md must start with YAML front matter"
+          fm = m.group(1)
+          name = re.search(r"^name:\s*(\S+)\s*$", fm, re.M)
+          desc = re.search(r"^description:\s*(.+)$", fm, re.M)
+          assert name and name.group(1) == "post-quantum-website", "name must be post-quantum-website"
+          assert desc and 50 < len(desc.group(1)) <= 1024, "description must be 50-1024 chars"
+          for f in re.findall(r"`((?:references|scripts)/[\w./-]+)`", t):
+              import os
+              assert os.path.exists(f), "SKILL.md references missing file: " + f
+          print("SKILL.md OK")
+          PY

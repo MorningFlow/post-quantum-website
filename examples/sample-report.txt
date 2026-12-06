@@ -1,0 +1,39 @@
+== letsencrypt.org:443   (2026-12-06 21:13 UTC)
+  hybrid ML-KEM   [PASS] server selected X25519MLKEM768 on the first flight
+  cert chain      [PASS] no P-256 CA key on the path to the root
+    - chain served for: default,ecdsa-only
+        leaf EC P-256  CN=letsencrypt.org   expires 2027-03-05
+        CA   EC P-384  CN=YE2,O=Let's Encrypt,C=US   expires 2028-09-02
+        CA   EC P-384  CN=Root YE,O=ISRG,C=US   expires 2032-09-02
+        CA   EC P-384  CN=ISRG Root X2,O=Internet Security Research Group,C=US   expires 2032-09-02
+        root RSA 4096  CN=ISRG Root X1,O=Internet Security Research Group,C=US   (not sent; found in local trust store)
+    - rsa-only   not served (server has no cert of this type)
+  leaf expires in 88 days (before the Chrome cutoff); cutoff is in 98 days
+
+== www.wikipedia.org:443   (2026-12-06 21:13 UTC)
+  hybrid ML-KEM   [FAIL] server asked to retry with X25519: it does not select the hybrid group
+  cert chain      [PASS] no P-256 CA key on the path to the root
+    - chain served for: default,ecdsa-only
+        leaf EC P-256  CN=*.wikipedia.org   expires 2027-01-02
+        CA   EC P-384  CN=YE2,O=Let's Encrypt,C=US   expires 2028-09-02
+        CA   EC P-384  CN=Root YE,O=ISRG,C=US   expires 2032-09-02
+        CA   EC P-384  CN=ISRG Root X2,O=Internet Security Research Group,C=US   expires 2032-09-02
+        root RSA 4096  CN=ISRG Root X1,O=Internet Security Research Group,C=US   (not sent; found in local trust store)
+    - rsa-only   not served (server has no cert of this type)
+  leaf expires in 26 days (before the Chrome cutoff); cutoff is in 98 days
+
+== cloudflare.com:443   (2026-12-06 21:14 UTC)
+  hybrid ML-KEM   [PASS] server selected X25519MLKEM768 on the first flight
+  cert chain      [FAIL] P-256 CA key on the path: Chrome will distrust this chain from 2027-03-15 (verify the date)
+    - chain served for: default,ecdsa-only
+        leaf EC P-256  CN=cloudflare.com   expires 2027-02-01
+        CA   EC P-256  CN=WE1,O=Google Trust Services,C=US   expires 2029-02-20  <== P-256 CA
+        CA   EC P-384  CN=GTS Root R4,O=Google Trust Services LLC,C=US   expires 2028-01-28
+        root RSA 2048  CN=GlobalSign Root CA,OU=Root CA,O=GlobalSign nv-sa,C=BE   (not sent; found in local trust store)
+    - chain served for: rsa-only
+        leaf RSA 2048  CN=cloudflare.com   expires 2027-02-01
+        CA   RSA 2048  CN=WR1,O=Google Trust Services,C=US   expires 2029-02-20
+        CA   RSA 4096  CN=GTS Root R1,O=Google Trust Services LLC,C=US   expires 2028-01-28
+        root RSA 2048  CN=GlobalSign Root CA,OU=Root CA,O=GlobalSign nv-sa,C=BE   (not sent; found in local trust store)
+  leaf expires in 57 days (before the Chrome cutoff); cutoff is in 98 days
+
