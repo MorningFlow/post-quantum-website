@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/MorningFlow/post-quantum-website/actions/workflows/ci.yml/badge.svg)](https://github.com/MorningFlow/post-quantum-website/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776ab.svg)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab.svg)
 ![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen.svg)
 
 **A [Claude](https://claude.com/claude-code) skill that audits and fixes a website's post-quantum TLS readiness, adapting to wherever your TLS actually terminates.**
@@ -39,7 +39,7 @@ git clone https://github.com/MorningFlow/post-quantum-website "$env:USERPROFILE\
 
 Or per project: clone into `<project>/.claude/skills/post-quantum-website`.
 
-Requirements: Python 3.9+ (standard library only) and, for the chain half, an `openssl` CLI (1.1.1 or newer). No packages to install.
+Requirements: Python 3.11+ (standard library only) and, for the chain half, an `openssl` CLI (1.1.1 or newer). No packages to install.
 
 ## Use it
 
@@ -145,7 +145,7 @@ examples/sample-report.txt       real output of the checker
 python -m unittest discover -s tests -v    # offline, no network
 ```
 
-CI runs the tests on Python 3.9, 3.11 and 3.13 and validates the `SKILL.md` front matter and its file references. Contributions that correct a platform snippet should say how it was verified.
+CI runs the tests on Python 3.11, 3.12 and 3.13 and validates the `SKILL.md` front matter and its file references. Contributions that correct a platform snippet should say how it was verified.
 
 ## License
 

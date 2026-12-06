@@ -38,7 +38,7 @@ python scripts/pq_check.py example.com --json                      # for further
 python scripts/pq_check.py example.com --connect 203.0.113.10      # one specific origin/node, correct SNI
 ```
 
-Needs only Python 3.8+ and, for the chain half, any `openssl` CLI (1.1.1 or newer). **Local OpenSSL version does not matter for the key-exchange half**: the script sends a hand-built TLS 1.3 ClientHello offering the hybrid group and reads which group the server selects, so an old local OpenSSL can never be mistaken for a server failure. Use the path relative to this skill's folder.
+Needs only Python 3.11+ and, for the chain half, any `openssl` CLI (1.1.1 or newer). **Local OpenSSL version does not matter for the key-exchange half**: the script sends a hand-built TLS 1.3 ClientHello offering the hybrid group and reads which group the server selects, so an old local OpenSSL can never be mistaken for a server failure. Use the path relative to this skill's folder.
 
 Interpret statuses exactly:
 

@@ -11,7 +11,7 @@ Answers two questions about https://<host>:
      a P-256 key? (Chrome stops trusting such chains on the date in CUTOFF.)
      Uses the `openssl` CLI (any version >= 1.1.1) only to read certificates.
 
-Python 3.8+, standard library only. Never prints private material. Makes only
+Python 3.11+ (CI-tested 3.11-3.13), standard library only. Never prints private material. Makes only
 outbound TLS connections to the host you name.
 
 Exit codes: 0 = all checks pass, 1 = at least one finding, 2 = could not test.
