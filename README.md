@@ -103,11 +103,12 @@ Full output: [`examples/sample-report.txt`](examples/sample-report.txt). Note ho
 
 ### How the key-exchange probe works
 
-It sends a TLS 1.3 ClientHello offering `X25519MLKEM768` (with a well-formed ML-KEM-768 encapsulation key and an X25519 share, ML-KEM first) alongside classical groups, and parses the server's reply:
+It sends a Chrome-like TLS 1.3 ClientHello: `X25519MLKEM768` listed first with a well-formed ML-KEM-768 encapsulation key plus an X25519 share (and a second plain X25519 share, as browsers do), alongside classical groups, and parses the server's reply:
 
 | Reply | Meaning |
 |---|---|
 | ServerHello selecting `0x11EC` | Hybrid on |
+| ServerHello selecting X25519 although the hybrid was offered first | Hybrid off (what a Chrome user would get) |
 | HelloRetryRequest asking for X25519 | Server doesn't select the hybrid |
 | Fatal alert | Doesn't support it or TLS 1.3 (`protocol_version`) |
 | Connection error | **Could not test**, reported as such, not as a failure |

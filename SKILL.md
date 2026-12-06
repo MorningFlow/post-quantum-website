@@ -33,12 +33,14 @@ Check **every** hostname that serves users (apex, `www`, `api`, `app`, ...). The
 ### 2. Gather evidence (read-only)
 
 ```bash
-python scripts/pq_check.py example.com www.example.com            # human report
-python scripts/pq_check.py example.com --json                      # for further processing
-python scripts/pq_check.py example.com --connect 203.0.113.10      # one specific origin/node, correct SNI
+# SKILL_DIR = this skill's base directory (where this SKILL.md lives), NOT the user's project folder.
+# Use python3 on macOS/Linux, python or py -3 on Windows.
+python3 "$SKILL_DIR/scripts/pq_check.py" example.com www.example.com          # human report
+python3 "$SKILL_DIR/scripts/pq_check.py" example.com --json                    # for further processing
+python3 "$SKILL_DIR/scripts/pq_check.py" example.com --connect 203.0.113.10    # one specific origin/node, correct SNI
 ```
 
-Needs only Python 3.11+ and, for the chain half, any `openssl` CLI (1.1.1 or newer). **Local OpenSSL version does not matter for the key-exchange half**: the script sends a hand-built TLS 1.3 ClientHello offering the hybrid group and reads which group the server selects, so an old local OpenSSL can never be mistaken for a server failure. Use the path relative to this skill's folder.
+Run it **from the machine you are working on, against the public hostname**: it is an outside-in client test, so it does not need to run on the server (never install Python on a server just for this). Needs only Python 3.11+ (the tested range, 3.11 to 3.13) and, for the chain half, any `openssl` CLI (1.1.1 or newer); if either is missing, say so and fall back to a browser (padlock > certificate; DevTools > Security) rather than guessing. **Local OpenSSL version does not matter for the key-exchange half**: the script sends a hand-built Chrome-like TLS 1.3 ClientHello (hybrid listed first, with key shares for both the hybrid and X25519) and reads which group the server selects, so an old local OpenSSL can never be mistaken for a server failure.
 
 Interpret statuses exactly:
 

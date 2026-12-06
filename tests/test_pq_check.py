@@ -69,19 +69,23 @@ class ClientHello(unittest.TestCase):
         return exts
 
     def test_hybrid_hello(self):
-        exts = self.parse(pq._client_hello("example.com", [0x11EC, 0x001D], 0x11EC))
+        exts = self.parse(pq._client_hello("example.com", [0x11EC, 0x001D], [0x11EC, 0x001D]))
         groups = struct.unpack("!%dH" % (len(exts[10]) // 2 - 1), exts[10][2:])
         self.assertEqual(groups, (0x11EC, 0x001D))
         ks = exts[51]
         (total,) = struct.unpack("!H", ks[:2])
-        group, klen = struct.unpack("!HH", ks[2:6])
+        self.assertEqual(total, len(ks) - 2)
+        group, klen = struct.unpack("!HH", ks[2:6])          # first share: hybrid, ML-KEM key + X25519
         self.assertEqual((group, klen), (0x11EC, 1184 + 32))
-        self.assertEqual(total, klen + 4)
+        off = 6 + klen
+        group2, klen2 = struct.unpack("!HH", ks[off:off + 4])  # second share: plain X25519 (like Chrome)
+        self.assertEqual((group2, klen2), (0x001D, 32))
+        self.assertEqual(off + 4 + klen2, len(ks))
         self.assertEqual(exts[43], b"\x02\x03\x04")          # TLS 1.3 only
         self.assertIn(b"example.com", exts[0])
 
     def test_classic_hello(self):
-        exts = self.parse(pq._client_hello("example.com", [0x001D], 0x001D))
+        exts = self.parse(pq._client_hello("example.com", [0x001D], [0x001D]))
         self.assertEqual(struct.unpack("!HH", exts[51][2:6]), (0x001D, 32))
 
 
@@ -141,6 +145,11 @@ class EndToEnd(unittest.TestCase):
     def test_pq_off_via_hello_retry(self):
         r = self.check(tls_record(0x16, server_hello(0x001D, retry=True)))
         self.assertEqual(r["status"], "PQ_OFF")
+
+    def test_pq_off_when_server_prefers_x25519_over_offered_hybrid(self):
+        r = self.check(tls_record(0x16, server_hello(0x001D)))   # plain ServerHello choosing X25519
+        self.assertEqual(r["status"], "PQ_OFF")
+        self.assertIn("offered first", r["detail"])
 
     def test_pq_off_via_alert(self):
         r = self.check(tls_record(0x15, b"\x02\x28"))      # fatal handshake_failure

@@ -19,7 +19,6 @@ Exit codes: 0 = all checks pass, 1 = at least one finding, 2 = could not test.
 import argparse
 import datetime as dt
 import hashlib
-import http.client
 import json
 import os
 import re
@@ -69,12 +68,18 @@ def _ext(t, body):
     return struct.pack("!HH", t, len(body)) + body
 
 
-def _client_hello(host, offer, share_group):
-    """offer: list of group ids in supported_groups; share_group: the one key share sent."""
-    if share_group == 0x11EC:
+def _key_share_entry(group):
+    if group == 0x11EC:
         share = _mlkem768_encapsulation_key() + os.urandom(32)  # ML-KEM first, then X25519
     else:
         share = os.urandom(32)  # x25519 public value (any 32 bytes is acceptable)
+    return struct.pack("!HH", group, len(share)) + share
+
+
+def _client_hello(host, offer, share_groups):
+    """offer: group ids for supported_groups; share_groups: groups to send key shares for, in order.
+    Chrome sends a hybrid share *and* an X25519 share, so the main probe does too."""
+    shares = b"".join(_key_share_entry(g) for g in share_groups)
     name = host.encode("idna")
     exts = b"".join([
         _ext(0, struct.pack("!HBH", len(name) + 3, 0, len(name)) + name),
@@ -83,7 +88,7 @@ def _client_hello(host, offer, share_group):
             0x0403, 0x0804, 0x0401, 0x0503, 0x0805, 0x0501, 0x0806, 0x0601))),
         _ext(43, b"\x02\x03\x04"),
         _ext(45, b"\x01\x01"),
-        _ext(51, struct.pack("!HHH", len(share) + 4, share_group, len(share)) + share),
+        _ext(51, struct.pack("!H", len(shares)) + shares),
     ])
     body = (b"\x03\x03" + os.urandom(32) + b"\x20" + os.urandom(32)
             + struct.pack("!H", 6) + b"\x13\x01\x13\x02\x13\x03" + b"\x01\x00"
@@ -102,12 +107,12 @@ def _read_exact(sock, n):
     return buf
 
 
-def probe_group(host, port, offer, share_group, timeout=10, sni=None):
+def probe_group(host, port, offer, share_groups, timeout=10, sni=None):
     """Returns dict: result in {selected, retry, alert, error}; group = id the server picked."""
     try:
         with socket.create_connection((host, port), timeout=timeout) as s:
             s.settimeout(timeout)
-            s.sendall(_client_hello(sni or host, offer, share_group))
+            s.sendall(_client_hello(sni or host, offer, share_groups))
             typ, _, length = struct.unpack("!BHH", _read_exact(s, 5))
             data = _read_exact(s, length)
             if typ == 0x15:
@@ -147,8 +152,9 @@ def _parse_server_hello(m):
 
 
 def check_key_exchange(host, port, sni=None):
-    hybrid = probe_group(host, port, [0x11EC, 0x001D, 0x0017], 0x11EC, sni=sni)
-    classic = probe_group(host, port, [0x001D, 0x0017], 0x001D, sni=sni)
+    # Chrome-like hello: hybrid listed first with key shares for BOTH hybrid and X25519.
+    hybrid = probe_group(host, port, [0x11EC, 0x001D, 0x0017], [0x11EC, 0x001D], sni=sni)
+    classic = probe_group(host, port, [0x001D, 0x0017], [0x001D], sni=sni)
     r = {"hybrid_probe": hybrid, "classic_probe": classic}
     if hybrid["result"] == "error" and classic["result"] == "error":
         r.update(status="UNREACHABLE", detail=hybrid.get("error"))
@@ -164,7 +170,8 @@ def check_key_exchange(host, port, sni=None):
                  detail="server asked to retry with %s: it does not select the hybrid group" % g)
     elif hybrid["result"] == "selected":
         g = GROUP_NAMES.get(hybrid["group"], hex(hybrid["group"]))
-        r.update(status="PQ_OTHER", group=g, detail="server selected %s" % g)
+        r.update(status="PQ_OFF", group=g,
+                 detail="server selected %s although the hybrid was offered first (as Chrome does)" % g)
     elif hybrid["result"] == "alert":
         r.update(status="PQ_OFF", detail="server aborted the hybrid hello with alert %s" % hybrid["alert"])
     else:
@@ -370,18 +377,30 @@ HINTS = [("cf-ray", "Cloudflare"), ("x-vercel-id", "Vercel"), ("x-nf-request-id"
 
 
 def fingerprint_host(host, port, sni):
-    try:
+    try:  # raw HEAD so the TLS SNI is the hostname even when we connect to a specific IP (--connect)
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
-        c = http.client.HTTPSConnection(host, port, timeout=10, context=ctx)
-        c.request("HEAD", "/", headers={"Host": sni, "User-Agent": "pq-check/1"})
-        r = c.getresponse()
-        h = {k.lower(): v for k, v in r.getheaders()}
-        c.close()
+        with socket.create_connection((host, port), timeout=10) as raw:
+            with ctx.wrap_socket(raw, server_hostname=sni) as s:
+                s.sendall(("HEAD / HTTP/1.1\r\nHost: %s\r\nUser-Agent: pq-check/1\r\nConnection: close\r\n\r\n"
+                           % sni.encode("idna").decode("ascii")).encode("ascii"))
+                buf = b""
+                while b"\r\n\r\n" not in buf and len(buf) < 65536:
+                    chunk = s.recv(4096)
+                    if not chunk:
+                        break
+                    buf += chunk
+        head = buf.split(b"\r\n\r\n")[0].decode("latin-1").split("\r\n")
+        h = {}
+        for line in head[1:]:
+            if ":" in line:
+                k, v = line.split(":", 1)
+                h[k.strip().lower()] = v.strip()
+        status = int(head[0].split()[1]) if head and len(head[0].split()) > 1 else None
     except Exception as e:
         return {"error": "%s" % e}
-    out = {"server": h.get("server"), "via": h.get("via"), "status": r.status}
+    out = {"server": h.get("server"), "via": h.get("via"), "status": status}
     out["platform_hints"] = [name for key, name in HINTS if key in h]
     if h.get("alt-svc"):
         out["http3"] = True
